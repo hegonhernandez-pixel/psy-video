@@ -1,0 +1,6 @@
+{
+  "name": "Psy Flow Studio",
+  "description": "AI generative video production studio and pipeline (Idea -> Story -> Scenes -> Characters -> Environments -> Assets -> Timeline -> Final JSON -> Render)",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
