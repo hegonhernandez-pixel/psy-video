@@ -110,7 +110,7 @@ export const PipelineStatus: React.FC = () => {
             disabled={prewarming}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-cyan-950/50 hover:bg-cyan-900/60 text-xs font-medium text-cyan-200 transition border border-cyan-800/60 disabled:opacity-50"
           >
-            <Zap className={\`w-3.5 h-3.5 \${prewarming ? 'animate-pulse' : ''}\`} />
+            <Zap className={`w-3.5 h-3.5 ${prewarming ? 'animate-pulse' : ''}`} />
             <span>{prewarming ? "Prewarming..." : "Prewarm models"}</span>
           </button>
           <button
@@ -118,7 +118,7 @@ export const PipelineStatus: React.FC = () => {
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#161616] hover:bg-[#222] text-xs font-medium text-slate-200 transition border border-[#262626]"
           >
-            <RefreshCw className={\`w-3.5 h-3.5 \${loading ? 'animate-spin' : ''}\`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
         </div>
