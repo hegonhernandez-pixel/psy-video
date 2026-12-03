@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import fs from "node:fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
@@ -59,7 +60,6 @@ async function startServer() {
   // Local SliTaz orchestration bridge. Binarios permitidos se configuran en el daemon, no desde la UI.
   app.get("/api/orchestrator/health", (_req, res) => {
     const socketPath = process.env.ORCH_SOCKET || "/run/psy-orch/orchd.sock";
-    const fs = require("node:fs") as typeof import("node:fs");
     res.json({ ok: true, configured: fs.existsSync(socketPath), socketPath });
   });
 
