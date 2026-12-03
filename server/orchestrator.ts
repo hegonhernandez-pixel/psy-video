@@ -5,9 +5,9 @@ export type OrchRequest =
   | { action: "generate"; profile: string; args: string[] }
   | { action: "transcode"; input: string; output: string };
 
-export function submitOrchRequest(payload: OrchRequest): Promise<Record<string, unknown>> {
+export function submitOrchRequest(payload: OrchRequest, timeoutOverrideMs?: number): Promise<Record<string, unknown>> {
   const socketPath = process.env.ORCH_SOCKET || "/run/compresso/orch.sock";
-  const timeoutMs = Number(process.env.ORCH_REQUEST_TIMEOUT_MS || 7_200_000);
+  const timeoutMs = timeoutOverrideMs ?? Number(process.env.ORCH_REQUEST_TIMEOUT_MS || 7_200_000);
   return new Promise((resolve, reject) => {
     const client = net.createConnection(socketPath);
     let response = "";
