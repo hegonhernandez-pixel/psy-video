@@ -190,7 +190,7 @@ async function startServer() {
     try {
       const { title, prompt, mode, assets, scenes, style } = req.body;
 
-      const intermediate = {
+      let intermediate = {
         project: {
           id: `psy-${Date.now()}`,
           title: title || "Untitled Production",
@@ -245,6 +245,51 @@ async function startServer() {
         ]
       };
 
+      let ollamaUsed = false;
+      const ollamaModel = process.env.OLLAMA_MODEL;
+      if (ollamaModel) {
+        const ollamaBase = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), Number(process.env.OLLAMA_TIMEOUT_MS || 120000));
+        try {
+          const plannerPrompt = [
+            "You are the local production planner for Psy Flow Studio.",
+            "Return only JSON with a scenes array. Preserve every sceneId, start, end, duration and characterIds exactly.",
+            "Improve only environmentPrompt, camera, motion and lighting. Do not add dialogue, narration, subtitles or music.",
+            JSON.stringify({ scenes: intermediate.scenes })
+          ].join("\n\n");
+          const response = await fetch(ollamaBase + "/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: ollamaModel, prompt: plannerPrompt, stream: false, format: "json", keep_alive: -1 }),
+            signal: controller.signal
+          });
+          if (response.ok) {
+            const result = await response.json();
+            const candidate = JSON.parse(result.response || "{}");
+            if (Array.isArray(candidate.scenes)) {
+              const byId = new Map(candidate.scenes.map((scene: any) => [scene.sceneId, scene]));
+              intermediate.scenes = intermediate.scenes.map((scene: any) => {
+                const proposed: any = byId.get(scene.sceneId);
+                if (!proposed) return scene;
+                return {
+                  ...scene,
+                  environmentPrompt: typeof proposed.environmentPrompt === "string" ? proposed.environmentPrompt : scene.environmentPrompt,
+                  camera: typeof proposed.camera === "string" ? proposed.camera : scene.camera,
+                  motion: typeof proposed.motion === "string" ? proposed.motion : scene.motion,
+                  lighting: typeof proposed.lighting === "string" ? proposed.lighting : scene.lighting
+                };
+              });
+              ollamaUsed = true;
+            }
+          }
+        } catch (err) {
+          console.warn("Local Ollama planner fallback used:", err);
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+
       let finalJson = intermediate;
       let geminiUsed = false;
 
@@ -277,7 +322,7 @@ ${JSON.stringify(intermediate, null, 2)}
         intermediate,
         finalJson,
         connected: {
-          ollama: true,
+          ollama: ollamaUsed,
           gemini: !!geminiUsed
         }
       });
