@@ -1,6 +1,7 @@
 import express from "express";
 import path from "path";
 import fs from "node:fs";
+import { spawn } from "node:child_process";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
@@ -536,27 +537,63 @@ No markdown wrapping, strictly valid JSON.`;
     }
   });
 
-  // Render & FFmpeg packaging simulation
+  // Configurable Remotion CLI bridge. The command is admin-configured JSON argv, never shell text.
   app.post("/api/render", async (req, res) => {
+    if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "Local access only." });
+    const commandText = process.env.REMOTION_RENDER_COMMAND;
+    if (!commandText) {
+      return res.status(503).json({ ok: false, error: "Remotion no está configurado. Define REMOTION_RENDER_COMMAND con el argv JSON del proyecto Remotion." });
+    }
     try {
-      const { finalJson, preset } = req.body;
-      // Simulate deterministic render process
-      await new Promise((resolve) => setTimeout(resolve, 1500));
-
-      res.json({
-        ok: true,
-        message: "Render completed successfully via Remotion & FFmpeg",
-        render: {
-          jobId: `job_${Date.now()}`,
-          preset: preset || "9:16 TikTok / Shorts",
-          fps: finalJson?.project?.fps || 30,
-          resolution: `${finalJson?.project?.width || 1080}x${finalJson?.project?.height || 1920}`,
-          outputUrl: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-          downloadName: `${finalJson?.project?.id || 'psy-production'}_final.mp4`
+      const { finalJson, preset } = req.body || {};
+      if (!finalJson || typeof finalJson !== "object") {
+        return res.status(400).json({ ok: false, error: "finalJson is required." });
+      }
+      const command = JSON.parse(commandText);
+      if (!Array.isArray(command) || command.length < 1 || !command.every((part: unknown) => typeof part === "string")) {
+        return res.status(500).json({ ok: false, error: "REMOTION_RENDER_COMMAND must be a JSON array of argv strings." });
+      }
+      const outputRoot = process.env.COMPRESSO_OUTPUT_ROOT || "/home/compresso-output";
+      fs.mkdirSync(outputRoot, { recursive: true });
+      const jobId = "render_" + Date.now();
+      const projectPath = path.join(outputRoot, jobId + ".json");
+      const outputName = jobId + ".mp4";
+      const outputPath = path.join(outputRoot, outputName);
+      fs.writeFileSync(projectPath, JSON.stringify(finalJson, null, 2), { flag: "wx" });
+      const args = command.slice(1).map((part: string) =>
+        part.replaceAll("{PROJECT_JSON}", projectPath).replaceAll("{OUTPUT_MP4}", outputPath)
+      );
+      const child = spawn(command[0], args, {
+        cwd: process.env.REMOTION_PROJECT_DIR || process.cwd(),
+        env: { ...process.env, REMOTION_CONCURRENCY: "1" },
+        shell: false,
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+      let logTail = "";
+      const appendLog = (chunk: Buffer) => { logTail = (logTail + chunk.toString()).slice(-10000); };
+      child.stdout.on("data", appendLog);
+      child.stderr.on("data", appendLog);
+      const timer = setTimeout(() => child.kill("SIGTERM"), Number(process.env.REMOTION_TIMEOUT_MS || 7_200_000));
+      child.on("error", error => {
+        clearTimeout(timer);
+        if (!res.headersSent) res.status(500).json({ ok: false, error: error.message });
+      });
+      child.on("close", code => {
+        clearTimeout(timer);
+        if (code !== 0 || !fs.existsSync(outputPath) || fs.statSync(outputPath).size < 1024) {
+          return res.status(502).json({ ok: false, error: "Remotion render failed or output MP4 is missing.", exitCode: code, log: logTail });
         }
+        return res.json({ ok: true, render: {
+          jobId, preset: preset || "9:16 TikTok / Shorts",
+          fps: finalJson.project?.fps || 30,
+          resolution: String(finalJson.project?.width || 1080) + "x" + String(finalJson.project?.height || 1920),
+          outputUrl: "/generated/" + outputName,
+          downloadName: outputName,
+          outputPath
+        }});
       });
     } catch (error: any) {
-      res.status(500).json({ ok: false, error: error.message });
+      return res.status(500).json({ ok: false, error: error?.message || "Remotion render failed." });
     }
   });
 
