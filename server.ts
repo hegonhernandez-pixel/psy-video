@@ -1,5 +1,6 @@
 import express from "express";
 import path from "path";
+import fs from "node:fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
@@ -55,6 +56,14 @@ async function startServer() {
 
     const geminiStatus = geminiKey ? "CONNECTED" : "NOT CONFIGURED";
     const replicateStatus = replicateToken ? "CONNECTED" : "NOT CONFIGURED";
+    let orchestratorStatus = "OFFLINE";
+    try {
+      const local = await submitOrchRequest({ action: "status" }, 1500);
+      if (local.ok === true) orchestratorStatus = "CONNECTED";
+      else if (String(local.error || "").startsWith("BUSY")) orchestratorStatus = "BUSY";
+    } catch {}
+    const ffmpegStatus = fs.existsSync("/usr/local/bin/compresso-ffmpeg") ? "CONNECTED" : "NOT CONFIGURED";
+    const remotionStatus = process.env.REMOTION_RENDER_COMMAND ? "CONNECTED" : "NOT CONFIGURED";
 
     res.json({
       ok: true,
@@ -62,8 +71,9 @@ async function startServer() {
         ollama: ollamaStatus,
         gemini: geminiStatus,
         replicate: replicateStatus,
-        remotion: "CONNECTED",
-        ffmpeg: "CONNECTED"
+        orchestrator: orchestratorStatus,
+        remotion: remotionStatus,
+        ffmpeg: ffmpegStatus
       }
     });
   });
