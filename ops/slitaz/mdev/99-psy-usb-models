@@ -1,4 +1,0 @@
-# Plantilla mdev.conf (NO copiar sin adaptar el nombre real de partición y política de automount).
-# Preferir montar manualmente hasta validar el dispositivo.
-# Ejemplo de hook para registrar eventos; no monta automáticamente ni lee modelos:
-# sd[a-z][0-9] 0:0 660 */usr/local/sbin/psy-usb-event.sh
