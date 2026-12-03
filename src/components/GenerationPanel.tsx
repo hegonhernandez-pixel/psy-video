@@ -7,7 +7,7 @@ interface GenerationPanelProps {
 }
 
 export const GenerationPanel: React.FC<GenerationPanelProps> = ({ onAssetGenerated }) => {
-  const [model, setModel] = useState<'Flux Schnell' | 'Flux Dev'>('Flux Schnell');
+  const [model, setModel] = useState<'SDXL Turbo' | 'Qwen Image'>('SDXL Turbo');
   const [prompt, setPrompt] = useState('');
   const [aspectRatio, setAspectRatio] = useState('9:16');
   const [quality, setQuality] = useState('Cinematic 8k');
@@ -24,7 +24,7 @@ export const GenerationPanel: React.FC<GenerationPanelProps> = ({ onAssetGenerat
     setTimeout(async () => {
       setStatus('GENERATING');
       try {
-        const endpoint = model === 'Flux Schnell' ? '/api/generate/scene' : '/api/generate/character';
+        const endpoint = model === 'SDXL Turbo' ? '/api/generate/scene' : '/api/generate/character';
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -54,7 +54,7 @@ export const GenerationPanel: React.FC<GenerationPanelProps> = ({ onAssetGenerat
         </div>
         <div>
           <h2 className="text-lg font-bold text-slate-100">Generation Panel</h2>
-          <p className="text-xs text-slate-400">Generate environments with Flux Schnell or consistent characters with Flux Dev</p>
+          <p className="text-xs text-slate-400">Generate images locally with SDXL Turbo or Qwen Image</p>
         </div>
       </div>
 
@@ -64,27 +64,27 @@ export const GenerationPanel: React.FC<GenerationPanelProps> = ({ onAssetGenerat
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={() => setModel('Flux Schnell')}
+              onClick={() => setModel('SDXL Turbo')}
               className={`p-3 rounded-xl border text-left transition ${
                 model === 'Flux Schnell'
                   ? 'bg-cyan-500/10 border-cyan-500 text-cyan-300'
                   : 'bg-slate-950 border-slate-800 text-slate-400'
               }`}
             >
-              <div className="font-semibold text-xs mb-0.5">Flux Schnell</div>
-              <div className="text-[10px] text-slate-500">Fast environment & background generation</div>
+              <div className="font-semibold text-xs mb-0.5">SDXL Turbo</div>
+              <div className="text-[10px] text-slate-500">Fast local environment and background generation</div>
             </button>
             <button
               type="button"
-              onClick={() => setModel('Flux Dev')}
+              onClick={() => setModel('Qwen Image')}
               className={`p-3 rounded-xl border text-left transition ${
-                model === 'Flux Dev'
+                model === 'Qwen Image'
                   ? 'bg-purple-500/10 border-purple-500 text-purple-300'
                   : 'bg-slate-950 border-slate-800 text-slate-400'
               }`}
             >
-              <div className="font-semibold text-xs mb-0.5">Flux Dev</div>
-              <div className="text-[10px] text-slate-500">Consistent characters & subject details</div>
+              <div className="font-semibold text-xs mb-0.5">Qwen Image</div>
+              <div className="text-[10px] text-slate-500">Character and subject reference generation</div>
             </button>
           </div>
         </div>
