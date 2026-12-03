@@ -61,18 +61,29 @@ async function runJob(job) {
       return arg.replaceAll('{USB}', usb);
     });
     if (job.profile === 'FFMPEG_POST') {
-      if (!args.includes('-threads')) args.unshift('6', '-threads');
-      if (!args.includes('-filter_threads')) args.unshift('2', '-filter_threads');
+      if (!args.includes('-threads')) args.unshift('-threads', '6');
+      if (!args.includes('-filter_threads')) args.unshift('-filter_threads', '2');
     }
 
     const before = new Map(collectFiles(outputDir).map(f => [f.path, f.size]));
     const started = Date.now();
     const commandArgs = [];
     let command = binary;
-    // nice/ionice son mejoras best-effort; nunca se usa shell.
-    if (fs.existsSync('/usr/bin/nice')) { command = '/usr/bin/nice'; commandArgs.push('-n', String(profile.nice), binary); }
-    else if (fs.existsSync('/bin/nice')) { command = '/bin/nice'; commandArgs.push('-n', String(profile.nice), binary); }
+    // Prioridad baja para no monopolizar el escritorio; nunca se usa shell.
+    const nicePath = fs.existsSync('/usr/bin/nice') ? '/usr/bin/nice' : (fs.existsSync('/bin/nice') ? '/bin/nice' : null);
+    if (nicePath) { command = nicePath; commandArgs.push('-n', String(profile.nice), binary); }
+    else commandArgs.push(binary);
     commandArgs.push(...args);
+    if (job.pinCpu === true && job.profile === 'FFMPEG_POST') {
+      const tasksetPath = fs.existsSync('/usr/bin/taskset') ? '/usr/bin/taskset' : (fs.existsSync('/bin/taskset') ? '/bin/taskset' : null);
+      if (tasksetPath) {
+        const tasksetArgs = ['-c', process.env.ORCH_FFMPEG_CPUS || '0-5', command, ...commandArgs];
+        command = tasksetPath;
+        commandArgs.splice(0, commandArgs.length, ...tasksetArgs);
+      } else {
+        throw new Error('Se solicitó pinning CPU, pero taskset no está instalado.');
+      }
+    }
 
     log('START profile=' + job.profile + ' binary=' + binary + ' out=' + outputDir);
     const child = spawn(command, commandArgs, { cwd: outputDir, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(job.extraEnv || {}) } });
