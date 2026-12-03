@@ -57,8 +57,8 @@ export default function App() {
     pipeline: {
       planner: "Ollama",
       consolidator: "Gemini Flash",
-      scenes: "Flux Schnell",
-      characters: "Flux Dev",
+      scenes: "SDXL Turbo (local)",
+      characters: "Qwen Image (local)",
       renderer: "Remotion",
       packaging: "FFmpeg"
     },
