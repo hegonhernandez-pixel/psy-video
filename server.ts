@@ -492,9 +492,12 @@ No markdown wrapping, strictly valid JSON.`;
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Psy Flow Studio server running on http://localhost:${PORT}`);
   });
+  // Local generation may take longer than Node HTTP default request timeout.
+  server.requestTimeout = 0;
+  server.timeout = 0;
 }
 
 startServer();
