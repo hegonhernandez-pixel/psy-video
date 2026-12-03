@@ -116,6 +116,11 @@ async function startServer() {
       if (body.action === "prewarm" && result.ok === true) {
         const model = process.env.OLLAMA_MODEL;
         if (!model) return res.json({ ...result, interpreter: "NOT_CONFIGURED" });
+        const availableMiB = Number((result.resources_after as any)?.mem_available_mib || 0);
+        const reserveMiB = Number(process.env.OLLAMA_PREWARM_MIN_AVAILABLE_MIB || 1024);
+        if (availableMiB > 0 && availableMiB < reserveMiB) {
+          return res.json({ ...result, interpreter: "DEFERRED_LOW_MEMORY", interpreterModel: model, memAvailableMiB: availableMiB });
+        }
         const base = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), Number(process.env.OLLAMA_TIMEOUT_MS || 120000));
@@ -281,7 +286,7 @@ async function startServer() {
           const response = await fetch(ollamaBase + "/api/generate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model: ollamaModel, prompt: plannerPrompt, stream: false, format: "json", keep_alive: -1 }),
+            body: JSON.stringify({ model: ollamaModel, prompt: plannerPrompt, stream: false, format: "json", keep_alive: -1, options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX || 2048), num_predict: 1024 } }),
             signal: controller.signal
           });
           if (response.ok) {
