@@ -16,8 +16,8 @@ export const PipelineStatus: React.FC = () => {
     gemini: 'CHECKING',
     replicate: 'NOT CONFIGURED',
     orchestrator: 'CHECKING',
-    remotion: 'CONNECTED',
-    ffmpeg: 'CONNECTED'
+    remotion: 'NOT CONFIGURED',
+    ffmpeg: 'NOT CONFIGURED'
   });
   const [loading, setLoading] = useState(false);
 
@@ -51,6 +51,8 @@ export const PipelineStatus: React.FC = () => {
     switch (st) {
       case 'CONNECTED':
         return <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Connected</span>;
+      case 'BUSY':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30">Busy</span>;
       case 'OFFLINE':
         return <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Offline</span>;
       default:
@@ -62,8 +64,8 @@ export const PipelineStatus: React.FC = () => {
     { name: 'Ollama Planner', key: 'ollama', role: 'Story & Scene Structuring' },
     { name: 'Gemini Flash', key: 'gemini', role: 'JSON Consolidation & QA' },
     { name: 'CompressOS Orchestrator', key: 'orchestrator', role: 'Local job control & resource profiles' },
-    { name: 'SDXL Turbo', key: 'replicate', role: 'Local environments & scenery' },
-    { name: 'Qwen Image', key: 'replicate', role: 'Local character references' },
+    { name: 'SDXL Turbo', key: 'orchestrator', role: 'Local environments & scenery' },
+    { name: 'Qwen Image', key: 'orchestrator', role: 'Local character references' },
     { name: 'Remotion', key: 'remotion', role: 'Deterministic Composition' },
     { name: 'FFmpeg', key: 'ffmpeg', role: 'Multiplexing & Packaging' },
   ];
