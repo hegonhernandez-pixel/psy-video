@@ -6,6 +6,9 @@ This branch connects the Psy Flow Studio Vite/Express application to the Compres
 
     ORCH_SOCKET=/run/compresso/orch.sock
     ORCH_REQUEST_TIMEOUT_MS=7200000
+    OLLAMA_BASE_URL=http://127.0.0.1:11434
+    OLLAMA_MODEL=<exact-model-tag-from-ollama-list>
+    OLLAMA_TIMEOUT_MS=120000
     COMPRESSO_OUTPUT_ROOT=/home/compresso-output
     REMOTION_PROJECT_DIR=/path/to/the/remotion/project
     REMOTION_RENDER_COMMAND=["/usr/bin/node","/path/to/remotion/node_modules/@remotion/cli/cli.js","render","/path/to/remotion/src/index.ts","Main","{OUTPUT_MP4}","--props","{PROJECT_JSON}","--concurrency","1"]
@@ -32,9 +35,9 @@ REMOTION_RENDER_COMMAND is a JSON argv array, not a shell command. The server su
 
 1. Mount the model USB read-only using compresso-models-mount.
 2. Start the CompressOS daemon using the SliTaz init script.
-3. Run compresso-orch status and compresso-orch prewarm.
-4. Start Psy Flow Studio with the environment above.
-5. Confirm the orchestrator status is CONNECTED in the UI.
+3. Run compresso-orch status and compresso-orch prewarm to warm Qwen Image plus its encoder/VAE files.
+4. Start Ollama and set OLLAMA_MODEL to the exact installed Qwen Text or Nemotron tag. Call POST /api/orchestrator/jobs with {\"action\":\"prewarm\"} to load it with keep_alive=-1.
+5. Start Psy Flow Studio with the environment above and confirm the orchestrator/Ollama status in the UI.
 6. Generate one SDXL Turbo still, then one Qwen Image reference.
 7. Configure the Remotion command and render a short composition.
 
