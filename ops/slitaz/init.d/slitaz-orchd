@@ -1,0 +1,28 @@
+#!/bin/sh
+# Init compatible con BusyBox/SliTaz. Ajusta NODE_BIN si Node está en otra ruta.
+DAEMON=/usr/local/sbin/slitaz-orchd.js
+NODE_BIN=${NODE_BIN:-/usr/bin/node}
+PIDFILE=/run/psy-orch/orchd.pid
+LOG=/var/log/psy-orch/orchd.log
+
+case "$1" in
+  start)
+    [ -x "$NODE_BIN" ] || { echo "Node.js no encontrado: $NODE_BIN"; exit 1; }
+    mkdir -p /run/psy-orch /var/log/psy-orch /var/lib/psy-orch
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then echo "orchd ya está activo"; exit 0; fi
+    ORCH_LOG="$LOG" "$NODE_BIN" "$DAEMON" >>"$LOG" 2>&1 &
+    echo $! > "$PIDFILE"
+    echo "slitaz-orchd iniciado"
+    ;;
+  stop)
+    if [ -f "$PIDFILE" ]; then
+      kill "$(cat "$PIDFILE")" 2>/dev/null || true
+      rm -f "$PIDFILE"
+    fi
+    ;;
+  restart) "$0" stop; sleep 1; "$0" start ;;
+  status)
+    if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then echo "running"; else echo "stopped"; exit 1; fi
+    ;;
+  *) echo "Uso: $0 {start|stop|restart|status}"; exit 2 ;;
+esac
