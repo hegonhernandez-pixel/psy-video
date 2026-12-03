@@ -31,7 +31,7 @@ export const AssetBrowser: React.FC<AssetBrowserProps> = ({ assets, setAssets, o
           </div>
           <div>
             <h2 className="text-lg font-bold text-slate-100">Asset Browser & Generator</h2>
-            <p className="text-xs text-slate-400">Manage Flux Schnell backgrounds and Flux Dev consistent characters</p>
+            <p className="text-xs text-slate-400">Manage local SDXL Turbo backgrounds and Qwen Image character references</p>
           </div>
         </div>
         <button
