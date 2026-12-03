@@ -13,6 +13,18 @@ async function startServer() {
 
   app.use(express.json({ limit: "50mb" }));
 
+  const isLocalRequest = (req: express.Request) => {
+    const address = req.socket.remoteAddress || "";
+    return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+  };
+
+  const outputRoot = process.env.COMPRESSO_OUTPUT_ROOT || "/home/compresso-output";
+  app.use("/generated", (req, res, next) => {
+    if (!isLocalRequest(req)) return res.sendStatus(403);
+    res.setHeader("Cache-Control", "no-store");
+    next();
+  }, express.static(outputRoot));
+
   // Initialize Gemini if key is present
   const getGeminiClient = () => {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -57,11 +69,6 @@ async function startServer() {
   });
 
   // Local-only bridge to the CompressOS Unix-socket daemon.
-  const isLocalRequest = (req: express.Request) => {
-    const address = req.socket.remoteAddress || "";
-    return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
-  };
-
   app.get("/api/orchestrator/health", async (req, res) => {
     if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "Local access only." });
     try {
@@ -98,6 +105,72 @@ async function startServer() {
       return res.status(result.ok === true ? 200 : 502).json(result);
     } catch (error: any) {
       return res.status(503).json({ ok: false, error: error?.message || "Orchestrator unavailable." });
+    }
+  });
+
+  const imageDimensions = (ratio: string) => {
+    if (ratio === "16:9") return { width: 896, height: 512 };
+    if (ratio === "1:1") return { width: 512, height: 512 };
+    return { width: 512, height: 896 };
+  };
+
+  app.post("/api/generate/scene", async (req, res) => {
+    if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "Local access only." });
+    try {
+      const prompt = String(req.body?.prompt || "").trim();
+      if (!prompt) return res.status(400).json({ ok: false, error: "Prompt is required." });
+      const { width, height } = imageDimensions(String(req.body?.aspectRatio || "9:16"));
+      const assetId = "env_" + Date.now();
+      const filename = assetId + ".png";
+      const result = await submitOrchRequest({
+        action: "generate",
+        profile: "sdxl-turbo-gguf",
+        args: ["-p", prompt, "-W", String(width), "-H", String(height), "-o", filename]
+      });
+      if (result.ok !== true) return res.status(502).json({ ok: false, error: result.error || "Local image generation failed.", result });
+      return res.json({ ok: true, asset: {
+        assetId, name: String(req.body?.name || "Environment " + assetId.slice(-4)),
+        tipo: "ENVIRONMENT", prompt, modelo: "SDXL Turbo (local sd-cli)",
+        fecha: new Date().toISOString(), estado: "READY",
+        url: "/generated/" + filename, metadata: { aspectRatio: req.body?.aspectRatio || "9:16", width, height },
+        execution: result
+      }});
+    } catch (error: any) {
+      return res.status(503).json({ ok: false, error: error?.message || "Local scene generation unavailable." });
+    }
+  });
+
+  app.post("/api/generate/character", async (req, res) => {
+    if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "Local access only." });
+    try {
+      const prompt = String(req.body?.prompt || "").trim();
+      if (!prompt) return res.status(400).json({ ok: false, error: "Prompt is required." });
+      const { width, height } = imageDimensions(String(req.body?.aspectRatio || "9:16"));
+      const characterId = "char_" + Date.now();
+      const assetId = "ast_" + characterId;
+      const filename = assetId + ".png";
+      const result = await submitOrchRequest({
+        action: "generate",
+        profile: "qwen-image",
+        args: ["-p", prompt, "-W", String(width), "-H", String(height), "-o", filename]
+      });
+      if (result.ok !== true) return res.status(502).json({ ok: false, error: result.error || "Local character generation failed.", result });
+      const url = "/generated/" + filename;
+      const character = {
+        characterId, nombre: req.body?.name || "New Character",
+        descripcion: prompt, apariencia: req.body?.appearance || "Generated visual reference",
+        vestimenta: "", edadAproximada: "", caracteristicasVisuales: "",
+        promptBase: prompt, referencias: [], imagenesGeneradas: [url]
+      };
+      const asset = {
+        assetId, name: character.nombre + " reference", tipo: "CHARACTER",
+        prompt, modelo: "Qwen Image (local sd-cli)", fecha: new Date().toISOString(),
+        estado: "READY", url, metadata: { aspectRatio: req.body?.aspectRatio || "9:16", width, height },
+        execution: result
+      };
+      return res.json({ ok: true, character, asset });
+    } catch (error: any) {
+      return res.status(503).json({ ok: false, error: error?.message || "Local character generation unavailable." });
     }
   });
 
