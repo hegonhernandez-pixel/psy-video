@@ -1,18 +1,13 @@
 import net from "node:net";
 
-export type OrchProfile = "LLM_THINKING" | "HYBRID_IMAGE" | "FFMPEG_POST";
+export type OrchRequest =
+  | { action: "status" | "prewarm" }
+  | { action: "generate"; profile: string; args: string[] }
+  | { action: "transcode"; input: string; output: string };
 
-export interface OrchJob {
-  usbPath: string;
-  profile: OrchProfile;
-  outputDir: string;
-  binary: string;
-  args: string[];
-  pinCpu?: boolean;
-}
-
-export function submitOrchJob(job: OrchJob): Promise<Record<string, unknown>> {
-  const socketPath = process.env.ORCH_SOCKET || "/run/psy-orch/orchd.sock";
+export function submitOrchRequest(payload: OrchRequest): Promise<Record<string, unknown>> {
+  const socketPath = process.env.ORCH_SOCKET || "/run/compresso/orch.sock";
+  const timeoutMs = Number(process.env.ORCH_REQUEST_TIMEOUT_MS || 7_200_000);
   return new Promise((resolve, reject) => {
     const client = net.createConnection(socketPath);
     let response = "";
@@ -24,8 +19,8 @@ export function submitOrchJob(job: OrchJob): Promise<Record<string, unknown>> {
       if (error) reject(error);
       else resolve(value || {});
     };
-    client.setTimeout(Number(process.env.ORCH_REQUEST_TIMEOUT_MS || 7_200_000));
-    client.on("connect", () => client.end(JSON.stringify(job) + "\n"));
+    client.setTimeout(timeoutMs);
+    client.on("connect", () => client.end(JSON.stringify(payload) + "\n"));
     client.on("data", chunk => {
       response += chunk.toString();
       if (response.length > 1024 * 1024) finish(new Error("Respuesta del orquestador demasiado grande."));
