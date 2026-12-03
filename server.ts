@@ -128,7 +128,7 @@ async function startServer() {
           const warm = await fetch(base + "/api/generate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ model, prompt: 'Return only {"ready":true}.', stream: false, format: "json", keep_alive: -1 }),
+            body: JSON.stringify({ model, prompt: 'Return only {"ready":true}.', stream: false, format: "json", keep_alive: -1, options: { num_ctx: Number(process.env.OLLAMA_NUM_CTX || 2048), num_predict: 8 } }),
             signal: controller.signal
           });
           return res.json({ ...result, interpreter: warm.ok ? "READY" : "OFFLINE", interpreterModel: model });
