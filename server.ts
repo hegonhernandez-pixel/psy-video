@@ -113,6 +113,26 @@ async function startServer() {
         return res.status(400).json({ ok: false, error: "Action must be prewarm, generate or transcode." });
       }
       const result = await submitOrchRequest(payload);
+      if (body.action === "prewarm" && result.ok === true) {
+        const model = process.env.OLLAMA_MODEL;
+        if (!model) return res.json({ ...result, interpreter: "NOT_CONFIGURED" });
+        const base = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), Number(process.env.OLLAMA_TIMEOUT_MS || 120000));
+        try {
+          const warm = await fetch(base + "/api/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model, prompt: 'Return only {"ready":true}.', stream: false, format: "json", keep_alive: -1 }),
+            signal: controller.signal
+          });
+          return res.json({ ...result, interpreter: warm.ok ? "READY" : "OFFLINE", interpreterModel: model });
+        } catch {
+          return res.json({ ...result, interpreter: "OFFLINE", interpreterModel: model });
+        } finally {
+          clearTimeout(timer);
+        }
+      }
       return res.status(result.ok === true ? 200 : 502).json(result);
     } catch (error: any) {
       return res.status(503).json({ ok: false, error: error?.message || "Orchestrator unavailable." });
