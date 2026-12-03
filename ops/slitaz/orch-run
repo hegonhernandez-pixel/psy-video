@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+
+SOCKET_PATH="${ORCH_SOCKET:-/run/psy-orch/orchd.sock}"
+USB_PATH=""
+PROFILE="HYBRID_IMAGE"
+OUT_DIR="/var/lib/psy-orch/jobs/manual"
+PIN_CPU="0"
+BIN=""
+[ "$#" -gt 0 ] || { echo "Uso: orch-run --usb RUTA --profile PERFIL --out DIR -- BINARIO [ARG...]" >&2; exit 2; }
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --usb) [ "$#" -ge 2 ] || exit 2; USB_PATH="$2"; shift 2 ;;
+    --profile) [ "$#" -ge 2 ] || exit 2; PROFILE="$2"; shift 2 ;;
+    --out) [ "$#" -ge 2 ] || exit 2; OUT_DIR="$2"; shift 2 ;;
+    --pin-cpu) PIN_CPU="1"; shift ;;
+    --) shift; break ;;
+    -h|--help) echo "orch-run --usb RUTA [--profile LLM_THINKING|HYBRID_IMAGE|FFMPEG_POST] [--out DIR] [--pin-cpu] -- BINARIO [ARG...]"; exit 0 ;;
+    *) echo "Opción desconocida: $1" >&2; exit 2 ;;
+  esac
+done
+
+[ -n "$USB_PATH" ] || { echo "Falta --usb" >&2; exit 2; }
+[ "$#" -gt 0 ] || { echo "Falta el binario después de --" >&2; exit 2; }
+BIN="$1"; shift
+
+case "$PROFILE" in LLM_THINKING|HYBRID_IMAGE|FFMPEG_POST) ;; *) echo "Perfil no válido" >&2; exit 2 ;; esac
+command -v node >/dev/null 2>&1 || { echo "Node.js no está instalado" >&2; exit 127; }
+[ -S "$SOCKET_PATH" ] || { echo "Socket no disponible: $SOCKET_PATH" >&2; exit 1; }
+
+# JSON seguro: todos los argumentos se pasan como argv; no se evalúa shell.
+node - "$SOCKET_PATH" "$USB_PATH" "$PROFILE" "$OUT_DIR" "$PIN_CPU" "$BIN" "$@" <<'NODE'
+const net = require('node:net');
+const [socketPath, usbPath, profile, outputDir, pinCpu, binary, ...args] = process.argv.slice(2);
+const payload = { usbPath, profile, outputDir, pinCpu: pinCpu === '1', binary, args };
+const client = net.createConnection(socketPath);
+let response = '';
+client.setTimeout(24 * 60 * 60 * 1000);
+client.on('connect', () => client.end(JSON.stringify(payload) + '\n'));
+client.on('data', chunk => { response += chunk.toString(); });
+client.on('end', () => {
+  try {
+    const result = JSON.parse(response.trim());
+    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    process.exitCode = result.status === 'OK' ? 0 : 1;
+  } catch { console.error('Respuesta inválida del orquestador:', response); process.exitCode = 1; }
+});
+client.on('timeout', () => { console.error('Timeout esperando al orquestador'); client.destroy(); process.exitCode = 124; });
+client.on('error', err => { console.error('No se pudo conectar al orquestador:', err.message); process.exitCode = 1; });
+NODE
