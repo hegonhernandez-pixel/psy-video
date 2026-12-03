@@ -5,6 +5,7 @@ interface ServicesStatus {
   ollama: string;
   gemini: string;
   replicate: string;
+  orchestrator: string;
   remotion: string;
   ffmpeg: string;
 }
@@ -13,7 +14,8 @@ export const PipelineStatus: React.FC = () => {
   const [status, setStatus] = useState<ServicesStatus>({
     ollama: 'CHECKING',
     gemini: 'CHECKING',
-    replicate: 'CHECKING',
+    replicate: 'NOT CONFIGURED',
+    orchestrator: 'CHECKING',
     remotion: 'CONNECTED',
     ffmpeg: 'CONNECTED'
   });
@@ -32,6 +34,7 @@ export const PipelineStatus: React.FC = () => {
         ollama: 'OFFLINE',
         gemini: 'NOT CONFIGURED',
         replicate: 'NOT CONFIGURED',
+        orchestrator: 'OFFLINE',
         remotion: 'CONNECTED',
         ffmpeg: 'CONNECTED'
       });
@@ -58,8 +61,9 @@ export const PipelineStatus: React.FC = () => {
   const steps = [
     { name: 'Ollama Planner', key: 'ollama', role: 'Story & Scene Structuring' },
     { name: 'Gemini Flash', key: 'gemini', role: 'JSON Consolidation & QA' },
-    { name: 'Flux Schnell', key: 'replicate', role: 'Environments & Scenery' },
-    { name: 'Flux Dev', key: 'replicate', role: 'Consistent Characters' },
+    { name: 'CompressOS Orchestrator', key: 'orchestrator', role: 'Local job control & resource profiles' },
+    { name: 'SDXL Turbo', key: 'replicate', role: 'Local environments & scenery' },
+    { name: 'Qwen Image', key: 'replicate', role: 'Local character references' },
     { name: 'Remotion', key: 'remotion', role: 'Deterministic Composition' },
     { name: 'FFmpeg', key: 'ffmpeg', role: 'Multiplexing & Packaging' },
   ];
@@ -86,7 +90,7 @@ export const PipelineStatus: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-3">
         {steps.map((step, idx) => {
           const st = (status as any)[step.key] || 'NOT CONFIGURED';
           return (
