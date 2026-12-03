@@ -3,6 +3,7 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { submitOrchJob, type OrchJob } from "./server/orchestrator";
 
 dotenv.config();
 
@@ -53,6 +54,31 @@ async function startServer() {
         ffmpeg: "CONNECTED"
       }
     });
+  });
+
+  // Local SliTaz orchestration bridge. Binarios permitidos se configuran en el daemon, no desde la UI.
+  app.get("/api/orchestrator/health", (_req, res) => {
+    const socketPath = process.env.ORCH_SOCKET || "/run/psy-orch/orchd.sock";
+    const fs = require("node:fs") as typeof import("node:fs");
+    res.json({ ok: true, configured: fs.existsSync(socketPath), socketPath });
+  });
+
+  app.post("/api/orchestrator/jobs", async (req, res) => {
+    try {
+      const { usbPath, profile, outputDir, binary, args, pinCpu } = req.body || {};
+      const allowedProfiles = ["LLM_THINKING", "HYBRID_IMAGE", "FFMPEG_POST"];
+      if (typeof usbPath !== "string" || typeof outputDir !== "string" ||
+          typeof binary !== "string" || !Array.isArray(args) ||
+          !args.every((arg: unknown) => typeof arg === "string") ||
+          !allowedProfiles.includes(profile)) {
+        return res.status(400).json({ ok: false, error: "Solicitud de trabajo inválida." });
+      }
+      const job: OrchJob = { usbPath, profile, outputDir, binary, args, pinCpu: pinCpu === true };
+      const result = await submitOrchJob(job);
+      return res.status(result.status === "OK" ? 200 : 502).json({ ok: result.status === "OK", result });
+    } catch (error: any) {
+      return res.status(503).json({ ok: false, error: error?.message || "Orquestador no disponible." });
+    }
   });
 
   // Pipeline execution endpoint (Ollama planner simulation + Gemini Flash JSON consolidation)
