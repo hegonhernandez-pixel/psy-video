@@ -2,7 +2,6 @@ import express from "express";
 import path from "path";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
-import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import { submitOrchRequest } from "./server/orchestrator";
@@ -11,7 +10,8 @@ dotenv.config();
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
+  const HOST = process.env.HOST || "127.0.0.1";
 
   app.use(express.json({ limit: "50mb" }));
 
@@ -670,6 +670,7 @@ No markdown wrapping, strictly valid JSON.`;
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
+    const { createServer: createViteServer } = await import("vite");
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -683,7 +684,7 @@ No markdown wrapping, strictly valid JSON.`;
     });
   }
 
-  const server = app.listen(PORT, "0.0.0.0", () => {
+  const server = app.listen(PORT, HOST, () => {
     console.log(`Psy Flow Studio server running on http://localhost:${PORT}`);
   });
   // Local generation may take longer than Node HTTP default request timeout.
