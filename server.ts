@@ -1,10 +1,9 @@
 import express from "express";
 import path from "path";
-import fs from "node:fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
-import { submitOrchJob, type OrchJob } from "./server/orchestrator";
+import { submitOrchRequest } from "./server/orchestrator";
 
 dotenv.config();
 
@@ -57,27 +56,48 @@ async function startServer() {
     });
   });
 
-  // Local SliTaz orchestration bridge. Binarios permitidos se configuran en el daemon, no desde la UI.
-  app.get("/api/orchestrator/health", (_req, res) => {
-    const socketPath = process.env.ORCH_SOCKET || "/run/psy-orch/orchd.sock";
-    res.json({ ok: true, configured: fs.existsSync(socketPath), socketPath });
+  // Local-only bridge to the CompressOS Unix-socket daemon.
+  const isLocalRequest = (req: express.Request) => {
+    const address = req.socket.remoteAddress || "";
+    return address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+  };
+
+  app.get("/api/orchestrator/health", async (req, res) => {
+    if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "Local access only." });
+    try {
+      const result = await submitOrchRequest({ action: "status" });
+      return res.json({ ok: true, orchestrator: result });
+    } catch (error: any) {
+      return res.status(503).json({ ok: false, error: error?.message || "Orchestrator unavailable." });
+    }
   });
 
   app.post("/api/orchestrator/jobs", async (req, res) => {
+    if (!isLocalRequest(req)) return res.status(403).json({ ok: false, error: "Local access only." });
     try {
-      const { usbPath, profile, outputDir, binary, args, pinCpu } = req.body || {};
-      const allowedProfiles = ["LLM_THINKING", "HYBRID_IMAGE", "FFMPEG_POST"];
-      if (typeof usbPath !== "string" || typeof outputDir !== "string" ||
-          typeof binary !== "string" || !Array.isArray(args) ||
-          !args.every((arg: unknown) => typeof arg === "string") ||
-          !allowedProfiles.includes(profile)) {
-        return res.status(400).json({ ok: false, error: "Solicitud de trabajo inválida." });
+      const body = req.body || {};
+      let payload;
+      if (body.action === "prewarm") {
+        payload = { action: "prewarm" as const };
+      } else if (body.action === "generate") {
+        const allowed = ["qwen-image", "sdxl-turbo-gguf", "stable-diffusion", "wan-1.3b-local", "wan2.2-ti2v-5b", "wan2.2-i2v-a14b"];
+        if (!allowed.includes(body.profile) || !Array.isArray(body.args) ||
+            !body.args.every((arg: unknown) => typeof arg === "string")) {
+          return res.status(400).json({ ok: false, error: "Invalid generation request." });
+        }
+        payload = { action: "generate" as const, profile: body.profile, args: body.args };
+      } else if (body.action === "transcode") {
+        if (typeof body.input !== "string" || typeof body.output !== "string") {
+          return res.status(400).json({ ok: false, error: "Invalid transcode request." });
+        }
+        payload = { action: "transcode" as const, input: body.input, output: body.output };
+      } else {
+        return res.status(400).json({ ok: false, error: "Action must be prewarm, generate or transcode." });
       }
-      const job: OrchJob = { usbPath, profile, outputDir, binary, args, pinCpu: pinCpu === true };
-      const result = await submitOrchJob(job);
-      return res.status(result.status === "OK" ? 200 : 502).json({ ok: result.status === "OK", result });
+      const result = await submitOrchRequest(payload);
+      return res.status(result.ok === true ? 200 : 502).json(result);
     } catch (error: any) {
-      return res.status(503).json({ ok: false, error: error?.message || "Orquestador no disponible." });
+      return res.status(503).json({ ok: false, error: error?.message || "Orchestrator unavailable." });
     }
   });
 
