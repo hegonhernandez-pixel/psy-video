@@ -207,8 +207,8 @@ async function startServer() {
         pipeline: {
           planner: "Ollama (Production Planner)",
           consolidator: "Gemini Flash (JSON QA / Production Compiler)",
-          scenes: "Flux Schnell",
-          characters: "Flux Dev",
+          scenes: "SDXL Turbo (local)",
+          characters: "Qwen Image (local)",
           renderer: "Remotion",
           packaging: "FFmpeg"
         },
@@ -580,6 +580,7 @@ No markdown wrapping, strictly valid JSON.`;
       });
       child.on("close", code => {
         clearTimeout(timer);
+        if (res.headersSent) return;
         if (code !== 0 || !fs.existsSync(outputPath) || fs.statSync(outputPath).size < 1024) {
           return res.status(502).json({ ok: false, error: "Remotion render failed or output MP4 is missing.", exitCode: code, log: logTail });
         }
