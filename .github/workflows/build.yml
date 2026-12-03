@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish commit-pinned runtime release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/slitaz-event-orchestrator'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: psy-flow-studio-${{ github.sha }}
