@@ -10,10 +10,12 @@ export const RenderStudio: React.FC<RenderStudioProps> = ({ productionJson }) =>
   const [preset, setPreset] = useState('9:16 TikTok / Shorts / Reels');
   const [rendering, setRendering] = useState(false);
   const [renderResult, setRenderResult] = useState<any>(null);
+  const [renderError, setRenderError] = useState("");
 
   const handleRender = async () => {
     setRendering(true);
     setRenderResult(null);
+    setRenderError("");
     try {
       const res = await fetch('/api/render', {
         method: 'POST',
@@ -23,9 +25,11 @@ export const RenderStudio: React.FC<RenderStudioProps> = ({ productionJson }) =>
       const data = await res.json();
       if (data.ok) {
         setRenderResult(data.render);
+      } else {
+        setRenderError(data.error || "Remotion render could not start.");
       }
-    } catch (err) {
-      console.error(err);
+    } catch (err: any) {
+      setRenderError(err?.message || "Render request failed.");
     } finally {
       setRendering(false);
     }
@@ -45,7 +49,7 @@ export const RenderStudio: React.FC<RenderStudioProps> = ({ productionJson }) =>
         </div>
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-xs font-mono text-emerald-400">Remotion Engine Ready</span>
+          <span className="text-xs font-mono text-slate-400">Local Remotion adapter</span>
         </div>
       </div>
 
@@ -123,6 +127,8 @@ export const RenderStudio: React.FC<RenderStudioProps> = ({ productionJson }) =>
                 </>
               )}
             </button>
+
+            {renderError && <p className="text-xs text-rose-400 font-mono">{renderError}</p>}
 
             {renderResult && (
               <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-4 space-y-3 animate-fade-in">

@@ -1,0 +1,63 @@
+name: Psy Flow Studio Build
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Install production runtime dependencies
+        run: npm ci --omit=dev
+      - name: Package Psy Flow Studio runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/psy-flow-studio-runtime"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          cp -a dist package.json package-lock.json node_modules "$stage/"
+          {
+            echo "artifact=psy-flow-studio-runtime"
+            echo "source_commit=$GITHUB_SHA"
+            echo "source_branch=$GITHUB_REF_NAME"
+            echo "node_version=$(node --version)"
+            echo "npm_version=$(npm --version)"
+            echo "default_host=127.0.0.1"
+            echo "default_port=3000"
+            echo "orchestrator_socket=/run/compresso/orch.sock"
+          } > "$stage/BUILD-MANIFEST.txt"
+          (cd "$stage" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          tar -czf "$RUNNER_TEMP/psy-flow-studio-runtime.tar.gz" -C "$stage" .
+          (cd "$RUNNER_TEMP" && sha256sum psy-flow-studio-runtime.tar.gz > psy-flow-studio-runtime.tar.gz.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: psy-flow-studio-runtime
+          path: |
+            ${{ runner.temp }}/psy-flow-studio-runtime.tar.gz
+            ${{ runner.temp }}/psy-flow-studio-runtime.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish commit-pinned runtime release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/slitaz-event-orchestrator'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: psy-flow-studio-${{ github.sha }}
+          name: Psy Flow Studio runtime ${{ github.sha }}
+          prerelease: true
+          files: |
+            ${{ runner.temp }}/psy-flow-studio-runtime.tar.gz
+            ${{ runner.temp }}/psy-flow-studio-runtime.tar.gz.sha256

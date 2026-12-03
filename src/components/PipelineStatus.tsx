@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, CheckCircle2, AlertTriangle, RefreshCw, Radio } from 'lucide-react';
+import { Cpu, CheckCircle2, AlertTriangle, RefreshCw, Radio, Zap } from 'lucide-react';
 
 interface ServicesStatus {
   ollama: string;
   gemini: string;
   replicate: string;
+  orchestrator: string;
   remotion: string;
   ffmpeg: string;
 }
@@ -13,11 +14,14 @@ export const PipelineStatus: React.FC = () => {
   const [status, setStatus] = useState<ServicesStatus>({
     ollama: 'CHECKING',
     gemini: 'CHECKING',
-    replicate: 'CHECKING',
-    remotion: 'CONNECTED',
-    ffmpeg: 'CONNECTED'
+    replicate: 'NOT CONFIGURED',
+    orchestrator: 'CHECKING',
+    remotion: 'NOT CONFIGURED',
+    ffmpeg: 'NOT CONFIGURED'
   });
   const [loading, setLoading] = useState(false);
+  const [prewarming, setPrewarming] = useState(false);
+  const [prewarmMessage, setPrewarmMessage] = useState("");
 
   const checkHealth = async () => {
     setLoading(true);
@@ -32,8 +36,9 @@ export const PipelineStatus: React.FC = () => {
         ollama: 'OFFLINE',
         gemini: 'NOT CONFIGURED',
         replicate: 'NOT CONFIGURED',
-        remotion: 'CONNECTED',
-        ffmpeg: 'CONNECTED'
+        orchestrator: 'OFFLINE',
+        remotion: 'NOT CONFIGURED',
+        ffmpeg: 'NOT CONFIGURED'
       });
     } finally {
       setLoading(false);
@@ -44,10 +49,32 @@ export const PipelineStatus: React.FC = () => {
     checkHealth();
   }, []);
 
+  const prewarmModels = async () => {
+    setPrewarming(true);
+    setPrewarmMessage("");
+    try {
+      const res = await fetch("/api/orchestrator/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prewarm" })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Prewarm failed");
+      setPrewarmMessage("Model cache ready. Interpreter: " + String(data.interpreter || "NOT_CONFIGURED"));
+      await checkHealth();
+    } catch (error: any) {
+      setPrewarmMessage(error?.message || "Prewarm failed");
+    } finally {
+      setPrewarming(false);
+    }
+  };
+
   const getBadge = (st: string) => {
     switch (st) {
       case 'CONNECTED':
         return <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> Connected</span>;
+      case 'BUSY':
+        return <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30">Busy</span>;
       case 'OFFLINE':
         return <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Offline</span>;
       default:
@@ -58,8 +85,9 @@ export const PipelineStatus: React.FC = () => {
   const steps = [
     { name: 'Ollama Planner', key: 'ollama', role: 'Story & Scene Structuring' },
     { name: 'Gemini Flash', key: 'gemini', role: 'JSON Consolidation & QA' },
-    { name: 'Flux Schnell', key: 'replicate', role: 'Environments & Scenery' },
-    { name: 'Flux Dev', key: 'replicate', role: 'Consistent Characters' },
+    { name: 'CompressOS Orchestrator', key: 'orchestrator', role: 'Local job control & resource profiles' },
+    { name: 'SDXL Turbo', key: 'orchestrator', role: 'Local environments & scenery' },
+    { name: 'Qwen Image', key: 'orchestrator', role: 'Local character references' },
     { name: 'Remotion', key: 'remotion', role: 'Deterministic Composition' },
     { name: 'FFmpeg', key: 'ffmpeg', role: 'Multiplexing & Packaging' },
   ];
@@ -76,17 +104,27 @@ export const PipelineStatus: React.FC = () => {
             <p className="text-xs text-[#666]">Live status of generative agents and render engines</p>
           </div>
         </div>
-        <button 
-          onClick={checkHealth}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#161616] hover:bg-[#222] text-xs font-medium text-slate-200 transition border border-[#262626]"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={prewarmModels}
+            disabled={prewarming}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-cyan-950/50 hover:bg-cyan-900/60 text-xs font-medium text-cyan-200 transition border border-cyan-800/60 disabled:opacity-50"
+          >
+            <Zap className={`w-3.5 h-3.5 ${prewarming ? 'animate-pulse' : ''}`} />
+            <span>{prewarming ? "Prewarming..." : "Prewarm models"}</span>
+          </button>
+          <button
+            onClick={checkHealth}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#161616] hover:bg-[#222] text-xs font-medium text-slate-200 transition border border-[#262626]"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-3">
         {steps.map((step, idx) => {
           const st = (status as any)[step.key] || 'NOT CONFIGURED';
           return (
@@ -106,6 +144,7 @@ export const PipelineStatus: React.FC = () => {
           );
         })}
       </div>
+      {prewarmMessage && <p className="mt-3 text-xs font-mono text-slate-400">{prewarmMessage}</p>}
     </div>
   );
 };
