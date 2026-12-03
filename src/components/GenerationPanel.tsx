@@ -66,7 +66,7 @@ export const GenerationPanel: React.FC<GenerationPanelProps> = ({ onAssetGenerat
               type="button"
               onClick={() => setModel('SDXL Turbo')}
               className={`p-3 rounded-xl border text-left transition ${
-                model === 'Flux Schnell'
+                model === 'SDXL Turbo'
                   ? 'bg-cyan-500/10 border-cyan-500 text-cyan-300'
                   : 'bg-slate-950 border-slate-800 text-slate-400'
               }`}
