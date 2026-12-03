@@ -42,7 +42,7 @@ jobs:
           } > "$stage/BUILD-MANIFEST.txt"
           (cd "$stage" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           tar -czf "$RUNNER_TEMP/psy-flow-studio-runtime.tar.gz" -C "$stage" .
-          sha256sum "$RUNNER_TEMP/psy-flow-studio-runtime.tar.gz" > "$RUNNER_TEMP/psy-flow-studio-runtime.tar.gz.sha256"
+          (cd "$RUNNER_TEMP" && sha256sum psy-flow-studio-runtime.tar.gz > psy-flow-studio-runtime.tar.gz.sha256)
       - uses: actions/upload-artifact@v4
         with:
           name: psy-flow-studio-runtime
