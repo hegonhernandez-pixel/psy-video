@@ -9,11 +9,13 @@ This branch connects the Psy Flow Studio Vite/Express application to the Compres
     OLLAMA_BASE_URL=http://127.0.0.1:11434
     OLLAMA_MODEL=<exact-model-tag-from-ollama-list>
     OLLAMA_TIMEOUT_MS=120000
+    OLLAMA_NUM_CTX=2048
+    OLLAMA_PREWARM_MIN_AVAILABLE_MIB=1024
     COMPRESSO_OUTPUT_ROOT=/home/compresso-output
     REMOTION_PROJECT_DIR=/path/to/the/remotion/project
     REMOTION_RENDER_COMMAND=["/usr/bin/node","/path/to/remotion/node_modules/@remotion/cli/cli.js","render","/path/to/remotion/src/index.ts","Main","{OUTPUT_MP4}","--props","{PROJECT_JSON}","--concurrency","1"]
 
-REMOTION_RENDER_COMMAND is a JSON argv array, not a shell command. The server substitutes {PROJECT_JSON} and {OUTPUT_MP4}. Set the entry point, composition id and executable to the real Remotion project installed on this machine. This repository does not bundle the Remotion runtime itself.
+REMOTION_RENDER_COMMAND is a JSON argv array, not a shell command. The server substitutes {PROJECT_JSON} and {OUTPUT_MP4}. Set the entry point, composition id and executable to the real Remotion project installed on this machine. This repository does not bundle the Remotion runtime itself. Use a small text model tag installed in Ollama (Qwen Text or Nemotron); keep Ollama to one loaded model and one parallel request on a low-memory machine.
 
 ## Local access and permissions
 
